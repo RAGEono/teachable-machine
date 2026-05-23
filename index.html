@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Object Hunt Camera Game</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: #111827;
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .game-container {
+      width: 100%;
+      max-width: 900px;
+      background: #1f2937;
+      border-radius: 20px;
+      padding: 25px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      text-align: center;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 34px;
+    }
+
+    .instructions {
+      background: #374151;
+      border-radius: 15px;
+      padding: 15px;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .main-info {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .info-box {
+      background: #111827;
+      border-radius: 15px;
+      padding: 15px;
+    }
+
+    .info-box h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #9ca3af;
+    }
+
+    .info-box p {
+      margin: 0;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    #object-name {
+      color: #60a5fa;
+    }
+
+    #timer {
+      color: #facc15;
+    }
+
+    #score {
+      color: #34d399;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      background: #2563eb;
+      color: white;
+      margin: 5px;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .game-area {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 20px;
+      align-items: start;
+    }
+
+    #webcam-container canvas {
+      width: 100%;
+      max-width: 400px;
+      border-radius: 20px;
+      border: 4px solid #374151;
+      background: black;
+    }
+
+    .prediction-panel {
+      background: #111827;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: left;
+    }
+
+    .prediction-panel h2 {
+      margin-top: 0;
+      text-align: center;
+    }
+
+    .prediction-row {
+      margin-bottom: 10px;
+    }
+
+    .prediction-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 16px;
+      margin-bottom: 8px;
+      font-weight: bold;
+    }
+
+    .bar-background {
+      width: 100%;
+      height: 18px;
+      background: #374151;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #60a5fa;
+      transition: width 0.15s ease;
+    }
+
+    #message {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 15px;
+      background: #374151;
+      font-size: 22px;
+      font-weight: bold;
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .success {
+      background: #065f46 !important;
+      color: #d1fae5;
+    }
+
+    .fail {
+      background: #7f1d1d !important;
+      color: #fee2e2;
+    }
+
+    .warning {
+      background: #78350f !important;
+      color: #fef3c7;
+    }
+
+    @media (max-width: 750px) {
+      .main-info,
+      .game-area {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="game-container">
+    <h1>Object Hunt Camera Game</h1>
+
+    <div class="instructions">
+      <strong>How to play:</strong><br />
+      Click start, then bring the requested object close to the camera.
+      Make sure the object is clearly visible and well lit.
+      If the model detects the correct object with more than 90% confidence, you instantly succeed.
+    </div>
+
+    <div class="main-info">
+      <div class="info-box">
+        <h2>Find this object</h2>
+        <p id="object-name">-</p>
+      </div>
+
+      <div class="info-box">
+        <h2>Time left</h2>
+        <p id="timer">-</p>
+      </div>
+
+      <div class="info-box">
+        <h2>Score</h2>
+        <p id="score">0</p>
+      </div>
+    </div>
+
+    <button id="start-button" onclick="startGame()">Start Game</button>
+    <button id="next-button" onclick="startRound()" disabled>Next Object</button>
+
+    <div id="message">Press start to begin.</div>
+
+    <div class="game-area">
+      <div id="webcam-container"></div>
+
+      <div class="prediction-panel">
+        <h2>Current Object Detection</h2>
+
+        <div class="prediction-row">
+          <div class="prediction-label">
+            <span id="current-class-label">waiting...</span>
+            <span id="current-class-percent">0%</span>
+          </div>
+
+          <div class="bar-background">
+            <div id="current-class-bar" class="bar-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TensorFlow.js and Teachable Machine Image library -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+  <script>
+    const URL = "https://teachablemachine.withgoogle.com/models/CXKfk4beV/";
+
+    let model;
+    let webcam;
+
+    let currentObject = null;
+    let timeLeft = 0;
+    let score = 0;
+    let timerInterval = null;
+    let roundActive = false;
+    let gameStarted = false;
+
+    const confidenceNeeded = 0.90;
+
+    // These names should match your Teachable Machine classes.
+    // Capital letters do not matter because the code converts everything to lowercase.
+    // Spaces still matter. So "computer mouse" is not the same as "mouse".
+    const objects = [
+      {
+        name: "computer mouse",
+        displayName: "computer mouse",
+        time: 10,
+        reason: "Usually close to your computer."
+      },
+      {
+        name: "spoon",
+        displayName: "spoon",
+        time: 60,
+        reason: "Probably in the kitchen, so you get more time."
+      },
+      {
+        name: "phone",
+        displayName: "phone",
+        time: 15,
+        reason: "Most people keep it close by."
+      },
+      {
+        name: "drinking can",
+        displayName: "drinking can",
+        time: 25,
+        reason: "Could be nearby, but not always."
+      },
+      {
+        name: "pen",
+        displayName: "pen",
+        time: 20,
+        reason: "Often on a desk or in a bag."
+      },
+      {
+        name: "drinking glass",
+        displayName: "drinking glass",
+        time: 45,
+        reason: "Might be in the kitchen or on your desk."
+      },
+      {
+        name: "shoe",
+        displayName: "shoe",
+        time: 35,
+        reason: "Usually near the door or somewhere in your room."
+      },
+      {
+        name: "fork",
+        displayName: "fork",
+        time: 60,
+        reason: "Probably in the kitchen, so you get more time."
+      },
+      {
+        name: "book",
+        displayName: "book",
+        time: 25,
+        reason: "Could be in your room or near your desk."
+      },
+      {
+        name: "toothbrush",
+        displayName: "toothbrush",
+        time: 50,
+        reason: "Probably in the bathroom, so you get more time."
+      }
+    ];
+
+    async function startGame() {
+      const startButton = document.getElementById("start-button");
+      startButton.disabled = true;
+
+      setMessage("Starting... If your browser asks for camera access, click Allow.", "warning");
+
+      try {
+        if (!gameStarted) {
+          await setupModelAndWebcam();
+          gameStarted = true;
+        }
+
+        score = 0;
+        updateScore();
+        startRound();
+      } catch (error) {
+        console.error(error);
+
+        startButton.disabled = false;
+
+        setMessage(
+          "Something went wrong. Check camera permission, close apps like Discord or OBS, and make sure your Teachable Machine link is correct.",
+          "fail"
+        );
+      }
+    }
+
+    async function setupModelAndWebcam() {
+      setMessage("Opening camera... Click Allow if your browser asks for permission.", "warning");
+
+      webcam = new tmImage.Webcam(400, 400, true);
+      await webcam.setup();
+      await webcam.play();
+
+      document.getElementById("webcam-container").innerHTML = "";
+      document.getElementById("webcam-container").appendChild(webcam.canvas);
+
+      setMessage("Camera opened. Loading Teachable Machine model...", "warning");
+
+      const modelURL = URL + "model.json";
+      const metadataURL = URL + "metadata.json";
+
+      model = await tmImage.load(modelURL, metadataURL);
+
+      window.requestAnimationFrame(loop);
+    }
+
+    function startRound() {
+      clearInterval(timerInterval);
+
+      currentObject = objects[Math.floor(Math.random() * objects.length)];
+      timeLeft = currentObject.time;
+      roundActive = true;
+
+      document.getElementById("object-name").textContent = currentObject.displayName;
+      document.getElementById("timer").textContent = timeLeft + "s";
+      document.getElementById("next-button").disabled = true;
+
+      resetDetectionBar();
+
+      setMessage(
+        `Find a ${currentObject.displayName}! ${currentObject.reason} Hold it close and clearly in front of the camera.`,
+        ""
+      );
+
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        document.getElementById("timer").textContent = timeLeft + "s";
+
+        if (timeLeft <= 0) {
+          failRound();
+        }
+      }, 1000);
+    }
+
+    function succeedRound(confidence) {
+      if (!roundActive) return;
+
+      roundActive = false;
+      clearInterval(timerInterval);
+
+      score++;
+      updateScore();
+
+      const percent = Math.round(confidence * 100);
+
+      setMessage(
+        `Success! The camera detected ${currentObject.displayName} with ${percent}% confidence.`,
+        "success"
+      );
+
+      document.getElementById("next-button").disabled = false;
+    }
+
+    function failRound() {
+      if (!roundActive) return;
+
+      roundActive = false;
+      clearInterval(timerInterval);
+
+      setMessage(
+        `Failed! Time is up. The object was: ${currentObject.displayName}.`,
+        "fail"
+      );
+
+      document.getElementById("next-button").disabled = false;
+    }
+
+    async function loop() {
+      if (webcam) {
+        webcam.update();
+        await predict();
+      }
+
+      window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+      if (!model || !webcam || !currentObject) return;
+
+      const predictions = await model.predict(webcam.canvas);
+
+      const targetPrediction = predictions.find(prediction =>
+        prediction.className.toLowerCase().trim() ===
+        currentObject.name.toLowerCase().trim()
+      );
+
+      let percent = 0;
+
+      if (targetPrediction) {
+        percent = Math.round(targetPrediction.probability * 100);
+      }
+
+      document.getElementById("current-class-label").textContent =
+        currentObject.displayName;
+
+      document.getElementById("current-class-percent").textContent =
+        percent + "%";
+
+      document.getElementById("current-class-bar").style.width =
+        percent + "%";
+
+      if (
+        roundActive &&
+        targetPrediction &&
+        targetPrediction.probability >= confidenceNeeded
+      ) {
+        succeedRound(targetPrediction.probability);
+      }
+    }
+
+    function resetDetectionBar() {
+      document.getElementById("current-class-label").textContent =
+        currentObject.displayName;
+
+      document.getElementById("current-class-percent").textContent = "0%";
+      document.getElementById("current-class-bar").style.width = "0%";
+    }
+
+    function updateScore() {
+      document.getElementById("score").textContent = score;
+    }
+
+    function setMessage(text, type) {
+      const message = document.getElementById("message");
+
+      message.textContent = text;
+      message.className = "";
+
+      if (type) {
+        message.classList.add(type);
+      }
+    }
+  </script>
+</body>
+</html>
